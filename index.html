@@ -710,6 +710,8 @@
 
     .example-insights-btn {grid-column:2;grid-row:3;justify-self:start;margin-top:16px;background:transparent;border:0;color:#5e58cc;padding:10px 2px;font:700 12px var(--font);cursor:pointer}.example-insights-btn span {padding-left:10px}.example-insights-btn:hover {color:#3630a7;text-decoration:underline}.example-content {padding:22px 28px 30px}.example-content > p {color:#6b7386;font-size:13px;margin:0}.example-content .paper-insights {margin:16px 0 0;padding:0;border:0}#closeExample {width:40px;height:40px;border:1px solid #d9d9e4;border-radius:50%;background:transparent;color:#383851;font-size:24px;cursor:pointer}body[data-theme="dark"] .example-insights-btn {color:#bbb5ff}body[data-theme="dark"] .example-content > p {color:#c4cadb}body[data-theme="dark"] #closeExample {color:#f0f0fa;border-color:#697187}@media(max-width:850px){.example-insights-btn {grid-column:1;grid-row:4;justify-self:start}.reopen-results {grid-row:5}}@media(max-width:600px){.example-content {padding:18px 20px 24px}#closeExample {min-width:44px;min-height:44px}.example-insights-btn {min-height:44px}}
 
+    #formError { white-space: pre-line; }
+    .resolver-details {margin:0 28px 25px;padding:14px;border:1px solid var(--border);border-radius:10px;font-size:12px}.resolver-details summary {cursor:pointer;font-weight:700}.resolver-details pre {white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text2);font:11px/1.6 var(--mono)}
   </style>
 </head>
 <body>
@@ -719,7 +721,7 @@
   </header>
 
   <main>
-    <div class="app-heading"><div><div class="heading-eyebrow"><span class="heading-dot"></span> YOUR TEACHING WORKSPACE</div><h1>Let’s make a <em>great test.</em></h1></div><div class="heading-aside">CBSE <span>✳</span> 2026—27</div></div>
+    <div class="app-heading"><div><div class="heading-eyebrow"><span class="heading-dot"></span> YOUR TEACHING WORKSPACE</div><h1>Let’s make a <em>great test.</em></h1></div><div class="heading-aside">CBSE <span>✳</span> PAPER STUDIO</div></div>
     <section class="workspace" aria-label="Question paper configuration">
       <div class="steps" aria-label="Generation progress">
         <div class="step active"><span class="step-number">1</span><div class="step-copy"><b>Configure</b><span>Class, marks and chapters</span></div></div>
@@ -755,7 +757,13 @@
               <div class="field">
                 <label class="label" for="subjectSelect">Subject <span class="required">*</span></label>
                 <select id="subjectSelect" class="input" disabled><option value="">Select subject</option></select>
-                <div id="curriculumProvenance" class="hint" role="status">Official CBSE 2026–27 curriculum source will appear after you select a subject.</div>
+                <div id="curriculumProvenance" class="hint" role="status">Archived CBSE curriculum reference will appear after you select a subject.</div>
+              </div>
+
+              <div id="mathLevelField" class="field full hidden">
+                <label class="label" for="mathLevelSelect">Mathematics level <span class="required">*</span></label>
+                <select id="mathLevelSelect" class="input"><option value="">Select Mathematics level</option><option value="STANDARD">Standard</option><option value="BASIC">Basic</option></select>
+                <div class="hint">Choose the level required for this request.</div>
               </div>
 
               <!-- Language subjects use their prescribed book before chapter selection. -->
@@ -901,7 +909,7 @@
     </section>
   </main>
 
-  <footer><span>myTST &nbsp; / &nbsp; Made for educators</span><span>CBSE &nbsp; · &nbsp; 2026–27</span></footer>
+  <footer><span>myTST &nbsp; / &nbsp; Made for educators</span><span>CBSE &nbsp; · &nbsp; PAPER STUDIO</span></footer>
   <dialog id="exampleDialog" aria-labelledby="exampleDialogTitle"><div class="dialog-bar"><div><span class="dialog-kicker">ILLUSTRATIVE DATA · NOT YOUR PAPER</span><h2 id="exampleDialogTitle">Example insights</h2></div><button type="button" id="closeExample" aria-label="Close example insights">×</button></div><div class="example-content"><p>Try selecting a category. These numbers are examples only.</p><div id="exampleCharts"></div></div></dialog>
   <dialog id="resultDialog" aria-labelledby="resultDialogTitle"><div class="dialog-bar"><div><span class="dialog-kicker">YOUR ASSESSMENT</span><h2 id="resultDialogTitle">Your results</h2></div><button type="button" id="closeResults" aria-label="Close results">×</button></div><section id="results" class="results" aria-live="polite"></section></dialog>
 
@@ -2099,7 +2107,7 @@
        canonical Blueprint subject code server-side; this UI does not carry a
        partial client availability/Format map. */
     const FULL_PAPER_CONTEXT = Object.freeze({
-      board: 'CBSE', academic_session: '2026-27', delivery_mode: 'OFFLINE'
+      board: 'CBSE', delivery_mode: 'OFFLINE'
     });
     // WF2 — the workflow that actually creates the live online test from a generated test_id.
     // Replace with your real WF2 webhook path.
@@ -2135,69 +2143,16 @@
     function subjectOptionValue(subject, variant = '') {
       return variant ? `${subject}::${variant}` : subject;
     }
-    /* Class X Mathematics Standard/Basic are board-examination products, not
-       class-test products. Keep one shared Mathematics choice for Online and
-       Custom Offline work; show the two variants only for Full Paper. */
-    function class10MathUsesFullPaperVariant(className = state.className) {
-      return className === 'Class 10' && isFullTest();
-    }
-    /* Explicit integration registry. Confirm provisional suffixes against the backend catalogue before release. */
-    const PAPER_PRODUCT_KEYS = Object.freeze({
-      'Class 10': Object.freeze({
-        'Science':'CBSE-10-SCI', 'Mathematics':'CBSE-10-MAT',
-        'Mathematics::STANDARD':'CBSE-10-MAT-STD', 'Mathematics::BASIC':'CBSE-10-MAT-BAS',
-        'Social Science':'CBSE-10-SST', 'English Language & Literature':'CBSE-10-ENG',
-        'English Communicative':'CBSE-10-ENG-COMM', 'Hindi Course A':'CBSE-10-HIN-A',
-        'Hindi Course B':'CBSE-10-HIN-B', 'Information Technology':'CBSE-10-IT',
-        'Marathi':'CBSE-10-MAR', 'Computer Applications':'CBSE-10-CA'
-      }),
-      'Class 11': Object.freeze({
-        'Physics':'CBSE-11-PHY', 'Chemistry':'CBSE-11-CHEM', 'Biology':'CBSE-11-BIO',
-        'Mathematics':'CBSE-11-MAT', 'Information Technology':'CBSE-11-IT',
-        'Informatics Practices':'CBSE-11-IP', 'English Core':'CBSE-11-ENG',
-        'English Elective':'CBSE-11-ENG-ELECTIVE', 'Hindi Core':'CBSE-11-HIN',
-        'Hindi Elective':'CBSE-11-HIN-ELECTIVE', 'Marathi':'CBSE-11-MAR'
-      }),
-      'Class 12': Object.freeze({
-        'Physics':'CBSE-12-PHY', 'Chemistry':'CBSE-12-CHEM', 'Biology':'CBSE-12-BIO',
-        'Mathematics':'CBSE-12-MAT', 'Information Technology':'CBSE-12-IT',
-        'Informatics Practices':'CBSE-12-IP', 'English Core':'CBSE-12-ENG',
-        'English Elective':'CBSE-12-ENG-ELECTIVE', 'Hindi Core':'CBSE-12-HIN',
-        'Hindi Elective':'CBSE-12-HIN-ELECTIVE', 'Marathi':'CBSE-12-MAR',
-        'Accountancy':'CBSE-12-ACC', 'Business Studies':'CBSE-12-BST',
-        'Computer Science':'CBSE-12-CS', 'Economics':'CBSE-12-ECO',
-        'Geography':'CBSE-12-GEO', 'History':'CBSE-12-HIS',
-        'Political Science':'CBSE-12-POL', 'Psychology':'CBSE-12-PSY',
-        'Sociology':'CBSE-12-SOC'
-      })
-    });
-    // These supplied products lack chapter metadata in the original frontend.
-    // They are shown in Full Test only; no curriculum is invented for them.
+    // The resolver owns Product identity. These additional subjects are available
+    // for the Full Test interface only because this UI has no chapter tree for them.
     const FULL_ONLY_EXTRA_SUBJECTS = Object.freeze({ 'Class 12': Object.freeze(['Accountancy','Business Studies','Computer Science','Economics','Geography','History','Political Science','Psychology','Sociology']) });
-    function selectedPaperProductKey() {
-      const variant = isFullTest() && state.className === 'Class 10' && state.subject === 'Mathematics' ? state.subjectVariant : '';
-      if (isFullTest() && state.className === 'Class 10' && state.subject === 'Mathematics' && !variant) return '';
-      return PAPER_PRODUCT_KEYS[state.className]?.[subjectOptionValue(state.subject,variant)] || '';
-    }
+    function isClass10Mathematics() { return state.className === 'Class 10' && state.subject === 'Mathematics'; }
     function subjectOptionsForClass(className) {
       const subjects = [...Object.keys(SYLLABUS[className] || {}), ...(isFullTest() ? FULL_ONLY_EXTRA_SUBJECTS[className] || [] : [])];
-      return subjects.flatMap((subject) => {
-        if (class10MathUsesFullPaperVariant(className) && subject === 'Mathematics') {
-          return [
-            { value: subjectOptionValue('Mathematics', 'STANDARD'), label: 'Mathematics — Standard' },
-            { value: subjectOptionValue('Mathematics', 'BASIC'), label: 'Mathematics — Basic' }
-          ];
-        }
-        return [{ value: subjectOptionValue(subject), label: subject }];
-      });
-    }
-    function selectedSubjectVariant() {
-      return class10MathUsesFullPaperVariant() ? (state.subjectVariant || null) : null;
+      return subjects.map(subject => ({ value: subject, label: subject }));
     }
     function selectedSubjectLabel() {
-      if (class10MathUsesFullPaperVariant() && state.subject === 'Mathematics' && state.subjectVariant === 'STANDARD') return 'Mathematics — Standard';
-      if (class10MathUsesFullPaperVariant() && state.subject === 'Mathematics' && state.subjectVariant === 'BASIC') return 'Mathematics — Basic';
-      return state.subject;
+      return isClass10Mathematics() && state.subjectVariant ? `Mathematics — ${state.subjectVariant === 'STANDARD' ? 'Standard' : 'Basic'}` : state.subject;
     }
     function difficultyPreset(value) {
       const raw = String(value || '').trim().toLowerCase();
@@ -2206,20 +2161,20 @@
       return 'BALANCED';
     }
     function buildV12BackendContext() {
-      const classNumber = classNumberFromLabel(state.className);
       return {
         request_schema_version: 'mytst-paper-request-v4',
         board: FULL_PAPER_CONTEXT.board,
-        class_number: classNumber,
-        subject_variant: selectedSubjectVariant(),
-        academic_subject_label: selectedSubjectLabel(),
-        frontend_curriculum_session: '2026-27',
-        frontend_curriculum_source: getSubjectConfig()?.curriculum?.source_file || null,
-        format_context_resolution: 'BACKEND_SUBJECT_CONTEXT_REQUIRED',
-        academic_session: FULL_PAPER_CONTEXT.academic_session,
+        class_number: classNumberFromLabel(state.className),
+        ...(isClass10Mathematics() ? { subject_variant: state.subjectVariant } : {}),
+        difficulty_preset: difficultyPreset(state.difficulty),
         paper_analytics_requested: true
       };
     }
+    const QUESTION_TYPE_CODES = Object.freeze({
+      'MCQ':'MCQ', 'Assertion–Reason':'A_R', 'Very Short Answer':'VSA',
+      'Short Answer':'SA', 'Long Answer':'LA', 'Case-Based':'C_S',
+      'Mixed (All Types)':'Mixed (All Types)'
+    });
 
    const state = {
       testType: 'online',
@@ -2355,7 +2310,8 @@
       const missing = [];
       if (!state.className) missing.push('class');
       if (!state.subject) missing.push('subject');
-      if (state.subject && state.testType !== 'online' && !selectedPaperProductKey()) missing.push('a matching paper product');
+      if (isClass10Mathematics() && !['STANDARD','BASIC'].includes(state.subjectVariant)) missing.push('Mathematics level (Standard or Basic)');
+      if (state.className === 'Class 12' && state.subject === 'Informatics Practices') missing.push('a subject currently available for generation');
       if (isFullTest()) {
         /* Format availability is backend authority. Never infer it from a
            small frontend map: Format families may be legitimately shared
@@ -2478,14 +2434,20 @@
          the frontend must not claim availability from a partial hard-coded map. */
       setOptions(subjectSelect, syllabusSubjects, 'Select subject');
       subjectSelect.disabled = !state.className;
-      subjectSelect.value = subjectOptionValue(state.subject, state.subjectVariant);
+      subjectSelect.value = state.subject;
+      const mathLevelField = document.getElementById('mathLevelField');
+      mathLevelField.classList.toggle('hidden', !isClass10Mathematics());
+      document.getElementById('mathLevelSelect').value = isClass10Mathematics() ? state.subjectVariant : '';
+      document.getElementById('mathLevelSelect').disabled = state.isGenerating || !isClass10Mathematics();
       const curriculumProvenance = document.getElementById('curriculumProvenance');
       const curriculum = getSubjectConfig()?.curriculum;
-      if (curriculum) {
+      if (state.className === 'Class 12' && state.subject === 'Informatics Practices') {
+        curriculumProvenance.textContent = 'This selection is not currently available for paper generation.';
+      } else if (curriculum) {
         const note = curriculum.scope_note ? ` ${curriculum.scope_note}` : '';
-        curriculumProvenance.textContent = `Official ${curriculum.authority} curriculum ${curriculum.academic_session} • ${curriculum.source_file}.${note}`;
+        curriculumProvenance.textContent = `Archived ${curriculum.authority} curriculum ${curriculum.academic_session} • ${curriculum.source_file}.${note}`;
       } else {
-        curriculumProvenance.textContent = state.subject && (FULL_ONLY_EXTRA_SUBJECTS[state.className] || []).includes(state.subject) ? 'Full-syllabus product. Chapter-level curriculum is not included in this frontend.' : 'Official CBSE 2026–27 curriculum source will appear after you select a subject.';
+        curriculumProvenance.textContent = state.subject && (FULL_ONLY_EXTRA_SUBJECTS[state.className] || []).includes(state.subject) ? 'Full-syllabus product. Chapter-level curriculum is not included in this frontend.' : 'Archived CBSE curriculum reference will appear after you select a subject.';
       }
 
       marksField.classList.toggle('hidden', !offlineTest);
@@ -2609,13 +2571,7 @@
       const wasFullPaper = isFullTest();
       state.testType = nextType;
       if (nextType !== 'full_test' && (FULL_ONLY_EXTRA_SUBJECTS[state.className] || []).includes(state.subject)) { state.subject = ''; state.subjectVariant = ''; }
-      /* A Class X Mathematics class test is generic Mathematics. Moving into
-         Full Paper deliberately requires a fresh Standard/Basic decision;
-         leaving Full Paper collapses the selection back to generic Mathematics. */
-      if (state.className === 'Class 10' && state.subject === 'Mathematics') {
-        state.subjectVariant = '';
-        if (!wasFullPaper && isFullTest()) state.subject = '';
-      }
+      // Keep the explicitly chosen Mathematics level across mode changes.
       state.maximumMarks = '';
       // Start a fresh scope when changing delivery mode so selections stay clear
       // and the chosen marks rule can be applied predictably.
@@ -2666,7 +2622,35 @@
     }
 
     function clearError() { const error = document.getElementById('formError'); error.textContent = ''; error.classList.remove('show'); }
-    function showError(message) { const error = document.getElementById('formError'); error.textContent = `⚠ ${message}`; error.classList.add('show'); }
+    function showError(message) { const error = document.getElementById('formError'); error.textContent = `⚠ ${message}`; error.classList.add('show'); error.setAttribute('tabindex', '-1'); error.focus(); }
+    const RESOLVER_ERROR_MESSAGES = Object.freeze({
+      BACKEND_CURRENT_ACADEMIC_SESSION_UNCONFIGURED:'Paper generation is not configured for the current academic session. Please contact support.',
+      SUBJECT_VARIANT_REQUIRED_FOR_CLASS_10_MATHEMATICS:'Choose Mathematics Standard or Basic.',
+      PRODUCT_SUBJECT_CONTEXT_NOT_FOUND:'This Class and Subject are not currently available for paper generation.',
+      PRODUCT_VARIANT_METADATA_MISSING:'This subject level is awaiting backend configuration. Please contact support.',
+      PRODUCT_VARIANT_CONTEXT_NOT_FOUND:'The selected Standard/Basic product is not available.',
+      PRODUCT_CONTEXT_AMBIGUOUS:'This subject has more than one matching paper configuration. Please contact support.',
+      PRODUCT_OR_COURSE_NOT_ELIGIBLE:'The selected paper configuration is not active.'
+    });
+    function describeBackendError(item, status) {
+      const code = item.reason_code || item.code || item.error_code || '';
+      const messages = [RESOLVER_ERROR_MESSAGES[code] || item.message || `The service returned HTTP ${status}.`];
+      if (code) messages.push(`Code: ${code}`);
+      if (item.message && RESOLVER_ERROR_MESSAGES[code]) messages.push(item.message);
+      if (Array.isArray(item.errors)) item.errors.forEach(e => {
+        if (typeof e === 'string') messages.push(e);
+        else if (e && typeof e === 'object') messages.push([e.reason_code || e.code || e.error_code, e.message || e.detail].filter(Boolean).join(': ') || JSON.stringify(e));
+      });
+      const correction = item.recommended_correction;
+      if (correction && typeof correction === 'object') {
+        if (correction.instruction) messages.push(`What to do: ${correction.instruction}`);
+        if (correction.field) messages.push(`Field: ${correction.field}`);
+        if (correction.current_value != null) messages.push(`Current: ${String(correction.current_value)}`);
+        if (correction.change_to != null) messages.push(`Expected: ${String(correction.change_to)}`);
+      }
+      if (item.paper?.paper_id) messages.push(`Reference: ${item.paper.paper_id}`);
+      return messages.join('\n');
+    }
 
     function toTitle(value) { return String(value).replace(/\w\S*/g, (word) => word.charAt(0).toUpperCase() + word.slice(1)); }
     function buildScopePayload() {
@@ -2967,12 +2951,14 @@
       const total = item.paper?.total_marks;
       const details = [ref ? `Reference: ${ref}` : '', total != null ? `Total marks: ${total}` : '', item.total_questions_stored != null ? `Questions: ${item.total_questions_stored}` : ''].filter(Boolean);
       const warnings = Array.isArray(item.warnings) ? item.warnings : [];
+      const provenance = item.resolved_context || item.resolved_product_context || item.provenance || null;
+      const provenancePanel = provenance || item.planning ? `<details class="resolver-details"><summary>Backend details</summary>${provenance ? `<pre>${escapeHTML(JSON.stringify(provenance, null, 2))}</pre>` : ''}${item.planning ? `<pre>${escapeHTML(JSON.stringify(item.planning, null, 2))}</pre>` : ''}</details>` : '';
       results.innerHTML = `
         <div class="results-header"><div class="result-title">Your test is ready <span class="result-ok">✓ COMPLETE</span></div><span class="mode-badge ${resultMode.className}">${resultMode.label}</span></div>
         <div class="result-meta">${meta.map((item) => `<span class="meta-chip">${escapeHTML(item)}</span>`).join('')}</div>
         ${details.length ? `<div class="result-reference">${details.map(escapeHTML).join(' &nbsp; · &nbsp; ')}</div>` : ''}
         ${warnings.length ? `<div class="result-warnings">${warnings.map(w => escapeHTML(typeof w === 'string' ? w : JSON.stringify(w))).join('<br>')}</div>` : ''}
-        ${panel}`;
+        ${panel}${provenancePanel}`;
       document.getElementById('reopenResults').classList.remove('hidden');
       updateLatestResult(payload, item);
       const dialog = document.getElementById('resultDialog');
@@ -3018,7 +3004,7 @@
           mode: 'full_test',
           scope: 'full_syllabus',
           exam_type: state.className,
-          subject: toTitle(state.subject),
+          subject: state.subject.trim(),
           difficulty: state.difficulty,
           teacher_id: teacherEmail,
           teacher_email: teacherEmail
@@ -3029,13 +3015,13 @@
           test_type: 'offline',
           delivery_mode: 'OFFLINE',
           exam_type: state.className,
-          subject: toTitle(state.subject),
+          subject: state.subject.trim(),
           ...buildScopePayload(),
-          question_types: state.questionTypes,
+          question_types: state.questionTypes.map(type => QUESTION_TYPE_CODES[type] || type),
           difficulty: state.difficulty,
           maximum_marks: isFullMarksCustomPaper() ? null : Number(state.maximumMarks),
           full_marks_requested: isFullMarksCustomPaper(),
-          paper_length: isFullMarksCustomPaper() ? 'FULL_LENGTH' : 'CUSTOM',
+          paper_length: 'CUSTOM',
           exam_scope: 'SELECTED_CHAPTERS',
           planning_mode: isFullMarksCustomPaper() ? 'SELECTED_CHAPTER_FORMULA_ONLY' : 'CUSTOM_OFFLINE_BANK_FIRST',
           answer_line_policy: isFullMarksCustomPaper() ? 'NONE' : 'MARKS_BASED',
@@ -3048,10 +3034,11 @@
           test_type: 'online',
           delivery_mode: 'ONLINE',
           exam_type: state.className,
-          subject: toTitle(state.subject),
+          subject: state.subject.trim(),
           ...buildScopePayload(),
-          question_types: state.questionTypes,
+          question_types: state.questionTypes.map(type => QUESTION_TYPE_CODES[type] || type),
           difficulty: state.difficulty,
+          number_questions: Number(state.numberQuestions),
           num_questions: Number(state.numberQuestions),
           time_limit: Number(state.timeLimit) || recommendedTime() || 20,
           mode: 'ai_only',
@@ -3059,7 +3046,6 @@
           teacher_email: teacherEmail
         };
       }
-      if (state.testType !== 'online') payload.paperProductKey = selectedPaperProductKey();
       payload.client_request_id = (globalThis.crypto?.randomUUID?.() || `mytst-${Date.now()}-${Math.random().toString(36).slice(2)}`);
       try {
         const controller = new AbortController();
@@ -3076,8 +3062,8 @@
         const parsed = parsePaper(raw);
         const item = responseItem(parsed);
         if (!response.ok || item.success !== true) {
-          const issues = Array.isArray(item.errors) ? item.errors.map(e => typeof e === 'string' ? e : (e.message || JSON.stringify(e))).join('; ') : '';
-          throw new Error([item.message || `The generation service returned ${response.status || 'an empty response'}.`, item.code || item.error_code, issues, item.paper?.paper_id ? `Reference: ${item.paper.paper_id}` : ''].filter(Boolean).join(' — '));
+          showError(describeBackendError(item, response.status));
+          return;
         }
         if (payload.test_type !== 'online') {
           const paper = item.paper;
@@ -3160,6 +3146,7 @@
       state.subject = ''; state.subjectVariant = ''; state.book = ''; state.units = []; state.chapters = []; state.topics = []; state.questionTypes = []; state.adjustmentNote = '';
       closeMenus(); clearError(); renderConfiguration();
     });
+    document.getElementById('mathLevelSelect').addEventListener('change', event => { state.subjectVariant = event.target.value; clearError(); renderConfiguration(); });
     document.getElementById('subjectSelect').addEventListener('change', (event) => {
       const [subject, variant = ''] = String(event.target.value || '').split('::');
       state.subject = subject;
@@ -3257,5 +3244,5 @@
     updatePreview();
   })();
 </script>
-</body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6273e31bf0f214e',t:'MTc5NjAxNDM0OQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6273e31bf0f214e',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
