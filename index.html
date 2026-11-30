@@ -770,7 +770,7 @@
               <div id="booksField" class="field full scope-field hidden">
                 <label class="label" for="bookSelect">Book Name <span class="required">*</span></label>
                 <select id="bookSelect" class="input" disabled><option value="">Select book</option></select>
-                <div class="hint">Choose the prescribed book first; its chapter list will appear below.</div>
+                <div id="bookSelectionHint" class="hint">Choose the prescribed book first; its chapter list will appear below.</div>
               </div>
 
               <!-- Offline-only: intentionally placed BEFORE Books / Units / Chapters. -->
@@ -1145,19 +1145,26 @@
       "hierarchy": "books_to_chapters",
       "books": {
         "Main Course Book (Revised Edition)": [
-          "CBSE prescribed thematic selections"
+          "Do Indians Get Enough Sleep?", "Laughter - The Best Medicine", "Whopping Walter Hudson", "The World of Sports", "Nature's Medicines",
+          "My Struggle for an Education", "Educating the Girl Child", "Inclusive Education", "Vocational Education",
+          "Promise for the Future: Renewable Energy", "Plugging into Future", "Space Travel", "Letters from the Planet Aurigae II",
+          "Treading the Green Path - Towards Preservation", "Heroes of the Environment", "Let's Clean Up", "A Tale of Three Villages", "Geological Heritage",
+          "Land of All Seasons", "Eco Tourism", "The Emerald Islands", "Promoting Tourism",
+          "Unity in Diversity", "Challenges to National Integration", "Spirit of Unity", "Mile Sur Mera Tumhara"
         ],
         "Literature Reader (Revised Edition)": [
-          "CBSE prescribed prose, poetry and drama selections"
+          "Two Gentlemen of Verona", "Mrs. Packletide's Tiger", "The Letter", "A Shady Plot", "Patol Babu, Film Star", "Virtually True",
+          "The Frog and the Nightingale", "Not Marble, Nor the Gilded Monuments", "Ozymandias", "The Rime of the Ancient Mariner", "Snake", "The Dear Departed", "Julius Caesar"
         ],
         "Workbook (Revised Edition)": [
-          "CBSE prescribed grammar and practice selections"
+          "Determiners", "Tenses", "Subject-Verb Agreement", "Non-Finites - Infinitives and Participles", "Relatives", "Connectors", "Conditionals", "Comparison", "Avoiding Repetition - Substitution and Omission", "Nominalisation", "Active and Passive", "Modals - Expressing Attitudes", "Reported Speech", "Prepositions"
         ]
       },
       "curriculum": {
         "academic_session": "2026-27",
         "authority": "CBSE Academic",
-        "source_file": "10_english_comm.pdf"
+        "source_file": "English_Communicative_SecP1_2026-27.pdf",
+        "scope_note": "The official syllabus names the prescribed books but does not list each chapter. These navigation labels are compiled from a secondary textbook index and should be checked against the current book and backend catalogue."
       }
     },
     "Hindi Course A": {
@@ -2099,7 +2106,7 @@
 
     /* Inactive V12 test candidate only. This file is not deployed; production
        continues using the active frontend and its established endpoints. */
-    const UNIFIED_V12_WEBHOOK = 'https://n8n.mytst.cloud/webhook/mytst-paper-generator-v12';
+    const UNIFIED_V12_WEBHOOK = 'https://n8n.mytst.cloud/webhook/b854311f-34a7-4186-82ad-9484ae8bcecd';
     const ONLINE_WEBHOOK = UNIFIED_V12_WEBHOOK;
     const FULL_PAPER_WEBHOOK = UNIFIED_V12_WEBHOOK;
     /* The frontend submits the teacher’s class, subject and (where required)
@@ -2493,6 +2500,10 @@
       setOptions(bookSelect, bookOptions, 'Select book name');
       bookSelect.disabled = fullTest || !bookBased || !state.subject;
       bookSelect.value = state.book;
+      const bookHint = document.getElementById('bookSelectionHint');
+      bookHint.textContent = state.subject === 'English Communicative'
+        ? 'Choose a book to see its lessons or workbook topics. These are navigation labels; confirm the scope with your school and backend catalogue.'
+        : 'Choose the prescribed book first; its chapter list will appear below.';
       document.getElementById('chaptersLabel').innerHTML = `Chapters <span class="required">*</span>`;
 
       renderTrigger('units', state.units, unitBased && !state.subject ? 'Select a subject first…' : 'Select units…', !unitBased || unitsLocked);
@@ -3244,5 +3255,5 @@
     updatePreview();
   })();
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6273e31bf0f214e',t:'MTc5NjAxNDM0OQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6273e31bf0f214e',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a62764f97ef474f6',t:'MTc5NjAxNTkzNw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a62764f97ef474f6',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
