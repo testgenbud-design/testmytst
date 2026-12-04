@@ -894,7 +894,7 @@ function renderConfiguration(){syncProduct();updateCourseOptions();const course=
   for(const id of ['onlineDifficulty','offlineDifficulty','fullDifficulty'])byId(id).innerHTML=['Easy','Balanced','Challenging'].map((name,i)=>`<button type="button" class="segmented difficulty ${state.difficulty===name?'selected '+['easy','moderate','hard'][i]:''}" data-difficulty="${name}" aria-pressed="${state.difficulty===name}">${name}</button>`).join('');
   byId('chapterSelectionText').textContent=state.chapters.length ? `${state.chapters.length} chapter${state.chapters.length===1?'':'s'} selected` : 'Select chapters…';byId('questionSelectionText').textContent=state.questionTypes.length ? state.questionTypes.join(', ') : 'Select question type(s)…';const missing=missingRequirements();byId('generateButton').disabled=state.isGenerating||missing.length>0;byId('generateButton').textContent=state.isGenerating?'Creating your test…':isFullTest()?'Create full test ↗':isOfflineTest()?'Create question paper ↗':'Generate online test ↗';byId('testForm').classList.toggle('loading',state.isGenerating);byId('formStatus').textContent=state.isGenerating?'Creating your test…':missing.length?`Next: ${missing[0]}.`:'All required details are ready.';byId('timeHint').textContent=recommendedTime()?`${recommendedTime()} min recommended`:'';document.querySelectorAll('#testForm input,#testForm select,#testForm button,#testForm summary').forEach(control=>{control.inert=state.isGenerating});window.updateStudioPreview?.();}
 function setTestType(mode){if(mode===state.testType)return;state.testType=mode;state.chapters=[];state.subtopics=[];state.questionTypes=[];state.maximumMarks='';state.productKey='';if(state.courseKey&&!isFullTest()&&!currentChapters().length){state.courseKey='';state.subject=''}clearError();renderConfiguration()}
-function buildPayload(){if(missingRequirements().length)throw new Error('Complete the required fields.');const email=state.teacherEmail.trim().toLowerCase();const base={request_schema_version:'mytst-paper-request-v4',board:'CBSE',class_number:Number(state.className.replace('Class ','')),course_key:state.courseKey,selected_chapter_codes:isFullTest()?[]:[...new Set(state.chapters)],selected_subtopic_ids:isFullTest()?[]:[...new Set(state.subtopics)],difficulty_preset:state.difficulty.toUpperCase(),paper_analytics_requested:true,teacher_email:email,exam_type:state.className,difficulty:state.difficulty,client_request_id:(globalThis.crypto?.randomUUID?.()||`mytst-${Date.now()}-${Math.random().toString(36).slice(2)}`)};
+function buildPayload(){if(missingRequirements().length)throw new Error('Complete the required fields.');const email=state.teacherEmail.trim().toLowerCase();const base={request_schema_version:'mytst-paper-request-v5-exact-ids',board:'CBSE',class_number:Number(state.className.replace('Class ','')),course_key:state.courseKey,selected_chapter_codes:isFullTest()?[]:[...new Set(state.chapters)],selected_subtopic_ids:isFullTest()?[]:[...new Set(state.subtopics)],difficulty_preset:state.difficulty.toUpperCase(),paper_analytics_requested:true,teacher_email:email,exam_type:state.className,difficulty:state.difficulty,client_request_id:(globalThis.crypto?.randomUUID?.()||`mytst-${Date.now()}-${Math.random().toString(36).slice(2)}`)};
  if(needsProduct())base.paper_product_key=state.productKey;
  if(isFullTest())return {...base,test_type:'full_test',test_type_label:'Full Test',paper_length:'FULL_LENGTH',exam_scope:'FULL_SYLLABUS',planning_mode:'FULL_SYLLABUS_BLUEPRINT_OR_FORMULA',delivery_mode:'OFFLINE',answer_line_policy:'NONE',mode:'full_test',scope:'full_syllabus',teacher_id:email};
  if(isOfflineTest())return {...base,test_type:'offline',delivery_mode:'OFFLINE',question_types:[...state.questionTypes],maximum_marks:state.maximumMarks==='FULL_MARKS'?null:Number(state.maximumMarks),full_marks_requested:state.maximumMarks==='FULL_MARKS',paper_length:'CUSTOM',exam_scope:'SELECTED_CHAPTERS',planning_mode:state.maximumMarks==='FULL_MARKS'?'SELECTED_CHAPTER_FORMULA_ONLY':'CUSTOM_OFFLINE_BANK_FIRST',answer_line_policy:state.maximumMarks==='FULL_MARKS'?'NONE':'MARKS_BASED',teacher_id:email};
@@ -940,11 +940,41 @@ function buildPayload(){if(missingRequirements().length)throw new Error('Complet
       } catch (_) { return { type: 'online', text: trimmed }; }
     }
     function safeWebUrl(value) { try { const u = new URL(String(value || '')); return ['https:', 'http:'].includes(u.protocol) ? u.href : ''; } catch (_) { return ''; } }
-    function documentLinks(docId, filename, serverUrl) {
-      const view = safeWebUrl(serverUrl) || (docId ? `https://docs.google.com/document/d/${encodeURIComponent(docId)}/edit` : '');
+    function firstText(...values) { return values.find(value => typeof value === 'string' && value.trim())?.trim() || ''; }
+    function firstSafeWebUrl(...values) { return values.map(safeWebUrl).find(Boolean) || ''; }
+    function driveFileViewUrl(fileId) { return fileId ? `https://drive.google.com/file/d/${encodeURIComponent(fileId)}/view` : ''; }
+    function driveFileDownloadUrl(fileId) { return fileId ? `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}` : ''; }
+    function documentViewUrl(document) { return firstSafeWebUrl(document?.url) || driveFileViewUrl(document?.id); }
+    function documentDownloadUrl(document) { return firstSafeWebUrl(document?.downloadUrl) || driveFileDownloadUrl(document?.id) || documentViewUrl(document); }
+    function responseDocumentDetails(item, role) {
+      const paper = item?.paper && typeof item.paper === 'object' ? item.paper : {};
+      const question = role === 'question';
+      const idKeys = question
+        ? ['question_document_id', 'questionDocumentId', 'question_doc_id', 'questionDocId']
+        : ['answer_key_document_id', 'answerKeyDocumentId', 'key_document_id', 'keyDocumentId', 'answer_document_id', 'answerDocumentId', 'answer_doc_id', 'answerDocId'];
+      const viewKeys = question
+        ? ['question_document_url', 'questionDocumentUrl', 'question_doc_url', 'questionDocUrl']
+        : ['answer_key_document_url', 'answerKeyDocumentUrl', 'key_document_url', 'keyDocumentUrl', 'answer_document_url', 'answerDocumentUrl', 'answer_doc_url', 'answerDocUrl'];
+      const downloadKeys = question
+        ? ['question_document_download_url', 'questionDocumentDownloadUrl', 'question_download_url', 'questionDownloadUrl', 'question_doc_download_url', 'questionDocDownloadUrl']
+        : ['answer_key_document_download_url', 'answerKeyDocumentDownloadUrl', 'key_document_download_url', 'keyDocumentDownloadUrl', 'answer_document_download_url', 'answerDocumentDownloadUrl', 'answer_key_download_url', 'answerKeyDownloadUrl', 'key_download_url', 'keyDownloadUrl'];
+      const filenameKeys = question
+        ? ['question_document_filename', 'questionDocumentFilename', 'question_filename', 'questionFilename', 'question_document_name', 'questionDocumentName']
+        : ['answer_key_document_filename', 'answerKeyDocumentFilename', 'key_document_filename', 'keyDocumentFilename', 'answer_document_filename', 'answerDocumentFilename', 'answer_key_filename', 'answerKeyFilename', 'key_filename', 'keyFilename'];
+      return {
+        id: firstText(...idKeys.map(key => item?.[key]), ...idKeys.map(key => paper?.[key])),
+        url: firstSafeWebUrl(...viewKeys.map(key => item?.[key]), ...viewKeys.map(key => paper?.[key])),
+        downloadUrl: firstSafeWebUrl(...downloadKeys.map(key => item?.[key]), ...downloadKeys.map(key => paper?.[key])),
+        filename: firstText(...filenameKeys.map(key => item?.[key]), ...filenameKeys.map(key => paper?.[key]))
+      };
+    }
+    function documentLinks(docId, filename, serverViewUrl, serverDownloadUrl) {
+      const document = { id: docId, url: serverViewUrl, downloadUrl: serverDownloadUrl };
+      const view = documentViewUrl(document);
       if (!view) return '<span class="hint">Document link was not returned by the server.</span>';
-      const download = docId ? `https://docs.google.com/document/d/${encodeURIComponent(docId)}/export?format=docx` : view;
-      return `<div class="doc-buttons"><a class="doc-button secondary" href="${escapeHTML(view)}" target="_blank" rel="noopener noreferrer">↗ View document</a><a class="doc-button" href="${escapeHTML(download)}" target="_blank" rel="noopener noreferrer" ${docId ? `download="${escapeHTML(filename)}"` : ''}>↓ ${docId ? 'Download Word' : 'Open document to download'}</a></div>`;
+      const download = documentDownloadUrl(document);
+      const suggestedName = filename || 'mytst-document.docx';
+      return `<div class="doc-buttons"><a class="doc-button secondary" href="${escapeHTML(view)}" target="_blank" rel="noopener noreferrer">↗ View document</a><a class="doc-button" href="${escapeHTML(download)}" target="_blank" rel="noopener noreferrer" download="${escapeHTML(suggestedName)}">↓ Download Word</a></div>`;
     }
     function renderCreateOnlineTestAction(item) {
       const hasTestId = !!item?.test_id;
@@ -1135,8 +1165,9 @@ function buildPayload(){if(missingRequirements().length)throw new Error('Complet
         note.textContent = q ? 'First question · open the result to see the full teacher preview.' : 'Open the result to see your test details.';
       } else {
         title.textContent = 'Your question paper is ready';
-        note.textContent = 'Open the actual document, or see its insights and answer key.';
-        const link = safeWebUrl(paper.question_document_url) || (paper.question_document_id ? `https://docs.google.com/document/d/${encodeURIComponent(paper.question_document_id)}/edit` : '');
+        note.textContent = 'Open the individual paper file, or see its insights and answer key.';
+        const questionDocument = responseDocumentDetails(item, 'question');
+        const link = documentViewUrl(questionDocument);
         if (link) { doc.href = link; doc.classList.remove('hidden'); }
       }
       box.classList.remove('hidden');
@@ -1154,8 +1185,8 @@ function buildPayload(){if(missingRequirements().length)throw new Error('Complet
       let panel = '';
       if (documentTest) {
         const item = responseItem(response);
-        const questionId = item.questionDocumentId || item.question_document_id || item.questionDocId || item.paper?.question_document_id || item.paper?.questionDocumentId;
-        const answerId = item.keyDocumentId || item.key_document_id || item.answerDocumentId || item.answerDocId || item.paper?.answer_key_document_id || item.paper?.keyDocumentId;
+        const questionDocument = responseDocumentDetails(item, 'question');
+        const answerDocument = responseDocumentDetails(item, 'answer');
         const paperName = fullTest ? 'Full Test Paper' : 'Question Paper';
         const paperDescription = fullTest
           ? 'Complete class-and-subject paper generated from your full-test configuration.'
@@ -1163,8 +1194,8 @@ function buildPayload(){if(missingRequirements().length)throw new Error('Complet
         panel = `
           <div class="result-panel">
             <div class="document-actions">
-              <article class="document-card"><h3>${paperName}</h3><p>${paperDescription}</p>${documentLinks(questionId, fullTest ? 'cbse-full-test-paper.docx' : 'cbse-question-paper.docx', item.paper?.question_document_url || item.question_document_url)}</article>
-              <article class="document-card"><h3>Answer Key</h3><p>Teacher copy with answers and marking support.</p>${documentLinks(answerId, 'cbse-answer-key.docx', item.paper?.answer_key_document_url || item.answer_key_document_url)}</article>
+              <article class="document-card"><h3>${paperName}</h3><p>${paperDescription}</p>${documentLinks(questionDocument.id, questionDocument.filename || (fullTest ? 'cbse-full-test-paper.docx' : 'cbse-question-paper.docx'), questionDocument.url, questionDocument.downloadUrl)}</article>
+              <article class="document-card"><h3>Answer Key</h3><p>Teacher copy with answers and marking support.</p>${documentLinks(answerDocument.id, answerDocument.filename || 'cbse-answer-key.docx', answerDocument.url, answerDocument.downloadUrl)}</article>
             </div>
             ${renderPaperInsights(response)}
           </div>`;
@@ -1253,7 +1284,7 @@ function buildPayload(){if(missingRequirements().length)throw new Error('Complet
     document.getElementById('reopenResults').addEventListener('click', () => document.getElementById('resultDialog').showModal());
 
 async function submitTest(event){event.preventDefault();if(state.isGenerating)return;const missing=missingRequirements();if(missing.length){showError(`Please complete: ${missing.join(', ')}.`);return}clearError();const payload=buildPayload();state.isGenerating=true;renderConfiguration();const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),20*60*1000);
-try{const response=await fetch(UNIFIED_V12_WEBHOOK,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:controller.signal});const raw=await response.text();const item=responseItem(parsePaper(raw));if(!response.ok||item.success!==true){showError(describeBackendError(item,response.status));return}if(payload.test_type!=='online'){const p=item.paper;if(!p||!(safeWebUrl(p.question_document_url)||p.question_document_id)||!(safeWebUrl(p.answer_key_document_url)||p.answer_key_document_id)){showError('The response is incomplete; a document is missing. Contact support before submitting again.');return}}renderResult(payload,item)}catch(e){showError(e.name==='AbortError'||e instanceof TypeError?`We did not receive a final response. Your paper may still be processing; contact support before submitting again. Reference: ${payload.client_request_id}`:`Generation failed: ${e.message}`)}finally{clearTimeout(timeout);state.isGenerating=false;renderConfiguration()}}
+try{const response=await fetch(UNIFIED_V12_WEBHOOK,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:controller.signal});const raw=await response.text();const item=responseItem(parsePaper(raw));if(!response.ok||item.success!==true){showError(describeBackendError(item,response.status));return}if(payload.test_type!=='online'){const questionDocument=responseDocumentDetails(item,'question');const answerDocument=responseDocumentDetails(item,'answer');if(!documentViewUrl(questionDocument)||!documentViewUrl(answerDocument)){showError('The response is incomplete; a document is missing. Contact support before submitting again.');return}}renderResult(payload,item)}catch(e){showError(e.name==='AbortError'||e instanceof TypeError?`We did not receive a final response. Your paper may still be processing; contact support before submitting again. Reference: ${payload.client_request_id}`:`Generation failed: ${e.message}`)}finally{clearTimeout(timeout);state.isGenerating=false;renderConfiguration()}}
 function init(){const classes=[...new Set(CATALOGUE_SNAPSHOT.courses.filter(c=>c.board_code==='CBSE').map(c=>c.class_number))].sort((a,b)=>a-b);byId('classSelect').innerHTML='<option value="">Select class</option>'+classes.map(x=>`<option value="Class ${x}">Class ${x}</option>`).join('');
 byId('testForm').addEventListener('submit',submitTest);for(const [id,mode] of [['onlineMode','online'],['offlineMode','offline'],['fullMode','full_test']])byId(id).addEventListener('click',()=>setTestType(mode));
 byId('classSelect').addEventListener('change',e=>{state.className=e.target.value;state.courseKey='';state.subject='';state.productKey='';state.chapters=[];state.subtopics=[];state.questionTypes=[];clearError();renderConfiguration()});
@@ -1306,5 +1337,5 @@ init();
     updatePreview();
   })();
 </script>
-</body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a649452848b08800',t:'MTc5NjM3MTE1MA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a649452848b08800',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
