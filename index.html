@@ -786,6 +786,15 @@
 <div class="field full" id="topicsField"><details class="subtopic-details" id="subtopicDetails"><summary id="subtopicSummary">Refine by subtopic <span>Optional</span></summary><div class="subtopic-content"><input aria-label="Search subtopics" class="input" id="subtopicSearch" placeholder="Search subtopics" type="search"/><fieldset aria-label="Available subtopics" class="catalogue-options" id="subtopicsMenu"></fieldset></div></details><div class="hint" id="subtopicHint"></div></div>
 <div class="field full hidden" id="assignmentFields"><label class="label" for="assignmentType">Assignment Type <span class="required">*</span></label><select class="input" id="assignmentType"><option value="GENERAL_CHAPTER_WISE">General Chapter-Wise Assignment</option></select><div class="assignment-note">Creates a diverse, chapter-only practice worksheet with up to 18 quality-eligible questions. Difficulty and question-type variety are selected automatically from the available bank.</div></div>
 <div class="field full" id="questionTypesField"><label class="label">Question Type <span class="required">*</span></label><details class="multi-select catalogue-dropdown" id="questionTypesSelect"><summary class="multi-trigger"><span id="questionSelectionText">Select question type(s)…</span><span class="multi-chevron">⌄</span></summary><div class="stable-menu"><fieldset aria-label="Question types" class="catalogue-options" id="questionTypesMenu"></fieldset></div></details><div class="hint">Online supports objective types; Mixed replaces individual selections.</div></div>
+<div class="field full hidden" id="paperSetsField">
+<label class="label" for="numberOfSets">Number of Sets Required <span class="required">*</span></label>
+<select class="input" id="numberOfSets" style="max-width:390px">
+<option value="1">1 Set</option>
+<option value="2">2 Sets</option>
+<option value="3">3 Sets</option>
+</select>
+<div class="hint">Set A keeps the master-paper order. Set B and Set C use the exact same finalized questions and structure, reordered safely within sections.</div>
+</div>
 <div class="field full" id="teacherEmailField">
 <label class="label" for="teacherEmail">Teacher Email <span class="required">*</span></label>
 <input autocomplete="email" class="input" id="teacherEmail" placeholder="teacher@school.com" style="max-width:390px" type="email"/>
@@ -869,10 +878,11 @@ const Catalogue = Object.freeze({
   subtopics: (course, codes) => course === CATALOGUE_SNAPSHOT.subtopicCourse ? CATALOGUE_SNAPSHOT.subtopics.filter(x => codes.includes(x.chapter_code) && x.subtopic_id && Number(x.serving_eligible_row_count) > 0) : [],
   hasSubtopicCoverage: (course, code) => course === CATALOGUE_SNAPSHOT.subtopicCourse && CATALOGUE_SNAPSHOT.subtopicChapters.includes(code)
 });
-const UNIFIED_V12_WEBHOOK = 'https://n8n.mytst.cloud/webhook/76c42df8-805e-40cd-b3c5-97b22cc12be5';
-const ASSIGNMENT_WEBHOOK = 'https://n8n.mytst.cloud/webhook/e95430af-1b3a-4524-b186-517b2c5b2ecc';
+const UNIFIED_V12_WEBHOOK = 'https://n8n.mytst.cloud/webhook/f203d954-aea3-438f-bde2-c5d869b864b1';
+const ASSIGNMENT_WEBHOOK = 'https://n8n.mytst.cloud/webhook/mytst-general-assignment-v1';
 const CREATE_ONLINE_TEST_WEBHOOK = 'https://n8n.mytst.cloud/webhook/88784932-ca43-4740-9718-091d8beb1575';
-const state = {testType:'online',className:'',subject:'',courseKey:'',productKey:'',chapters:[],subtopics:[],questionTypes:[],difficulty:'',numberQuestions:'',timeLimit:'',teacherEmail:'',maximumMarks:'',assignmentType:'GENERAL_CHAPTER_WISE',isGenerating:false};
+    const MYTST_PRIVATE_DOCUMENT_VIEWER = './myTST_Paper_Result_Viewer_V1.html';
+const state = {testType:'online',className:'',subject:'',courseKey:'',productKey:'',chapters:[],subtopics:[],questionTypes:[],difficulty:'',numberQuestions:'',timeLimit:'',teacherEmail:'',maximumMarks:'',numberOfSets:'1',assignmentType:'GENERAL_CHAPTER_WISE',isGenerating:false};
 let lastOnlineTest = null;
 const escapeHTML = v => String(v ?? '').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
 const byId = id => document.getElementById(id);
@@ -892,7 +902,7 @@ function currentChapterRule(){return isAssignment()?assignmentChapterRule:(isOff
 function chapterRuleIsMet(){const r=currentChapterRule();return !r || (state.chapters.length>=r.min && (r.max===null||state.chapters.length<=r.max))}
 function emailValid(){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.teacherEmail.trim())}
 function recommendedTime(){return state.numberQuestions && state.difficulty ? Math.ceil(Number(state.numberQuestions)*2*(state.difficulty==='Easy'?.8:state.difficulty==='Challenging'?1.2:1)) : null}
-function missingRequirements(){const m=[];if(!state.className)m.push('class');if(!selectedCourse())m.push('subject');if(state.courseKey&&!isFullTest()&&!currentChapters().length)m.push('an eligible chapter catalogue for this course');if(isOfflineTest()&&!state.maximumMarks)m.push('maximum marks');if(!isFullTest()&&!state.chapters.length)m.push(isAssignment()?'one chapter':'at least one chapter');if((isOfflineTest()||isAssignment())&&!chapterRuleIsMet())m.push('the chapter selection rule');if(!isAssignment()&&!isFullTest()&&!state.questionTypes.length)m.push('question type');if(needsProduct()&&!products().length)m.push('an eligible full-length product');else if(needsProduct()&&!products().some(p=>p.paper_product_key===state.productKey))m.push('a full-length product');if(!isAssignment()&&!state.difficulty)m.push('difficulty');if(state.testType==='online'&&(!Number.isInteger(Number(state.numberQuestions))||Number(state.numberQuestions)<1||Number(state.numberQuestions)>30))m.push('a question count from 1 to 30');if(!isAssignment()&&!emailValid())m.push('valid teacher email');if(isAssignment()&&state.assignmentType!=='GENERAL_CHAPTER_WISE')m.push('assignment type');return m}
+function missingRequirements(){const m=[];if(!state.className)m.push('class');if(!selectedCourse())m.push('subject');if(state.courseKey&&!isFullTest()&&!currentChapters().length)m.push('an eligible chapter catalogue for this course');if(isOfflineTest()&&!state.maximumMarks)m.push('maximum marks');if(!isFullTest()&&!state.chapters.length)m.push(isAssignment()?'one chapter':'at least one chapter');if((isOfflineTest()||isAssignment())&&!chapterRuleIsMet())m.push('the chapter selection rule');if(!isAssignment()&&!isFullTest()&&!state.questionTypes.length)m.push('question type');if(needsProduct()&&!products().length)m.push('an eligible full-length product');else if(needsProduct()&&!products().some(p=>p.paper_product_key===state.productKey))m.push('a full-length product');if(!isAssignment()&&!state.difficulty)m.push('difficulty');if(state.testType==='online'&&(!Number.isInteger(Number(state.numberQuestions))||Number(state.numberQuestions)<1||Number(state.numberQuestions)>30))m.push('a question count from 1 to 30');if(!isAssignment()&&!emailValid())m.push('valid teacher email');if(!isAssignment()&&state.testType!=='online'&&!['1','2','3'].includes(state.numberOfSets))m.push('number of sets');if(isAssignment()&&state.assignmentType!=='GENERAL_CHAPTER_WISE')m.push('assignment type');return m}
 function dedupSubtopics(){const map=new Map();for(const row of Catalogue.subtopics(state.courseKey,state.chapters)){const label=[row.topic,row.subtopic_name].filter(Boolean).join(' — ');if(!map.has(row.subtopic_id))map.set(row.subtopic_id,new Set());map.get(row.subtopic_id).add(label)}return [...map.entries()].map(([id,labels])=>({id,label:[...labels].sort((a,b)=>a.localeCompare(b)).join(' / ')})).sort((a,b)=>a.label.localeCompare(b.label)||a.id.localeCompare(b.id))}
 function showError(message){const e=byId('formError');e.textContent=message;e.classList.add('show');e.tabIndex=-1;e.focus()}
 function clearError(){byId('formError').textContent='';byId('formError').classList.remove('show')}
@@ -911,6 +921,7 @@ function renderConfiguration(){
   byId('topicsField').classList.toggle('hidden',!scoped||assignment);
   byId('questionTypesField').classList.toggle('hidden',!scoped||assignment);
   byId('assignmentFields').classList.toggle('hidden',!assignment);
+  byId('paperSetsField').classList.toggle('hidden',assignment||state.testType==='online');
   byId('teacherEmailField').classList.toggle('hidden',assignment);
   byId('productField').classList.toggle('hidden',!needsProduct());
   byId('onlineFields').classList.toggle('hidden',state.testType!=='online');
@@ -919,6 +930,7 @@ function renderConfiguration(){
   byId('settingsTitle').classList.toggle('hidden',assignment);
   byId('marksSelect').value=state.maximumMarks;
   byId('assignmentType').value=state.assignmentType;
+  byId('numberOfSets').value=state.numberOfSets;
   const cp=byId('curriculumProvenance');
   cp.textContent=!course?'Choose a class and subject.':(!isFullTest()&&!currentChapters().length?'No eligible chapter catalogue is currently available for this course in the supplied snapshot.':'Course and chapter choices use the supplied catalogue snapshot. The backend must confirm current availability.');
   const ps=byId('productSelect');const eligible=products();
@@ -955,8 +967,8 @@ function buildPayload(){
   if(missingRequirements().length)throw new Error('Complete the required fields.');
   const email=state.teacherEmail.trim().toLowerCase();
   const clientRequestId=(globalThis.crypto?.randomUUID?.()||`mytst-${Date.now()}-${Math.random().toString(36).slice(2)}`);
-  if(isAssignment())return {request_schema_version:'mytst-assignment-request-v1',test_type:'assignment',test_type_label:'Chapter Assignment',delivery_mode:'OFFLINE',paper_length:'ASSIGNMENT',exam_scope:'SELECTED_CHAPTER',mode:'assignment',assignment_type:state.assignmentType,assignment_source:'GENERAL',board:'CBSE',class_number:Number(state.className.replace('Class ','')),course_key:state.courseKey,selected_chapter_code:state.chapters[0],selected_chapter_codes:[state.chapters[0]],subject:selectedSubjectLabel(),teacher_email:null,exam_type:state.className,client_request_id:clientRequestId};
-  const base={request_schema_version:'mytst-paper-request-v5-exact-ids',board:'CBSE',class_number:Number(state.className.replace('Class ','')),course_key:state.courseKey,selected_chapter_codes:isFullTest()?[]:[...new Set(state.chapters)],selected_subtopic_ids:isFullTest()?[]:[...new Set(state.subtopics)],difficulty_preset:state.difficulty.toUpperCase(),paper_analytics_requested:true,teacher_email:email,exam_type:state.className,difficulty:state.difficulty,client_request_id:clientRequestId};
+  if(isAssignment())return {request_schema_version:'mytst-assignment-request-v1',assignment_type:state.assignmentType,assignment_source:'GENERAL',board:'CBSE',class_number:Number(state.className.replace('Class ','')),course_key:state.courseKey,selected_chapter_code:state.chapters[0],selected_chapter_codes:[state.chapters[0]],subject:selectedSubjectLabel(),teacher_email:null,exam_type:state.className,client_request_id:clientRequestId};
+  const base={request_schema_version:'mytst-paper-request-v5-exact-ids',board:'CBSE',class_number:Number(state.className.replace('Class ','')),course_key:state.courseKey,selected_chapter_codes:isFullTest()?[]:[...new Set(state.chapters)],selected_subtopic_ids:isFullTest()?[]:[...new Set(state.subtopics)],difficulty_preset:state.difficulty.toUpperCase(),paper_analytics_requested:true,teacher_email:email,exam_type:state.className,difficulty:state.difficulty,number_of_sets:state.testType==='online'?1:Number(state.numberOfSets),client_request_id:clientRequestId};
   if(needsProduct())base.paper_product_key=state.productKey;
   if(isFullTest())return {...base,test_type:'full_test',test_type_label:'Full Test',paper_length:'FULL_LENGTH',exam_scope:'FULL_SYLLABUS',planning_mode:'FULL_SYLLABUS_BLUEPRINT_OR_FORMULA',delivery_mode:'OFFLINE',answer_line_policy:'NONE',mode:'full_test',scope:'full_syllabus',teacher_id:email};
   if(isOfflineTest())return {...base,test_type:'offline',delivery_mode:'OFFLINE',question_types:[...state.questionTypes],maximum_marks:state.maximumMarks==='FULL_MARKS'?null:Number(state.maximumMarks),full_marks_requested:state.maximumMarks==='FULL_MARKS',paper_length:'CUSTOM',exam_scope:'SELECTED_CHAPTERS',planning_mode:state.maximumMarks==='FULL_MARKS'?'SELECTED_CHAPTER_FORMULA_ONLY':'CUSTOM_OFFLINE_BANK_FIRST',answer_line_policy:state.maximumMarks==='FULL_MARKS'?'NONE':'MARKS_BASED',teacher_id:email};
@@ -1028,11 +1040,30 @@ function buildPayload(){
         id: firstText(...idKeys.map(key => item?.[key]), ...idKeys.map(key => assignment?.[key]), ...idKeys.map(key => paper?.[key])),
         url: firstSafeWebUrl(...viewKeys.map(key => item?.[key]), ...viewKeys.map(key => assignment?.[key]), ...viewKeys.map(key => paper?.[key])),
         downloadUrl: firstSafeWebUrl(...downloadKeys.map(key => item?.[key]), ...downloadKeys.map(key => assignment?.[key]), ...downloadKeys.map(key => paper?.[key])),
-        filename: firstText(...filenameKeys.map(key => item?.[key]), ...filenameKeys.map(key => assignment?.[key]), ...filenameKeys.map(key => paper?.[key]))
+        filename: firstText(...filenameKeys.map(key => item?.[key]), ...filenameKeys.map(key => assignment?.[key]), ...filenameKeys.map(key => paper?.[key])),
+        accessToken: firstText(...(question
+          ? ['question_document_access_token', 'questionDocumentAccessToken']
+          : ['answer_key_document_access_token', 'answerKeyDocumentAccessToken']).map(key => item?.[key]), ...(question
+          ? ['question_document_access_token', 'questionDocumentAccessToken']
+          : ['answer_key_document_access_token', 'answerKeyDocumentAccessToken']).map(key => paper?.[key]))
       };
     }
-    function documentLinks(docId, filename, serverViewUrl, serverDownloadUrl) {
-      const document = { id: docId, url: serverViewUrl, downloadUrl: serverDownloadUrl };
+    function privateViewerUrl(accessToken) {
+      const token = String(accessToken || '').trim();
+      if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return '';
+      const viewer = new URL(MYTST_PRIVATE_DOCUMENT_VIEWER, window.location.href);
+      viewer.hash = new URLSearchParams({ access: token }).toString();
+      return viewer.href;
+    }
+    function hasPrivatePaperAccess(item) {
+      const paper = item?.paper && typeof item.paper === 'object' ? item.paper : {};
+      const sets = Array.isArray(item?.paper_sets?.sets) && item.paper_sets.sets.length ? item.paper_sets.sets : [paper];
+      return sets.length > 0 && sets.every(set => /^[A-Za-z0-9_-]{43}$/.test(String(set?.question_document_access_token || '')) && /^[A-Za-z0-9_-]{43}$/.test(String(set?.answer_key_document_access_token || '')));
+    }
+    function documentLinks(document, filename, options = {}) {
+      const secureViewer = privateViewerUrl(document?.accessToken);
+      if (secureViewer) return `<div class="doc-buttons"><a class="doc-button" href="${escapeHTML(secureViewer)}" target="_blank" rel="noopener noreferrer">↗ View &amp; download</a></div>`;
+      if (options.privateRequired) return '<span class="hint">Secure document access was not returned by the server.</span>';
       const view = documentViewUrl(document);
       if (!view) return '<span class="hint">Document link was not returned by the server.</span>';
       const download = documentDownloadUrl(document);
@@ -1231,8 +1262,8 @@ function buildPayload(){
         title.textContent = assignment ? 'Your chapter assignment is ready' : 'Your question paper is ready';
         note.textContent = assignment ? 'Open the individual worksheet file, answer key, and generation summary.' : 'Open the individual paper file, or see its insights and answer key.';
         const questionDocument = responseDocumentDetails(item, 'question');
-        const link = documentViewUrl(questionDocument);
-        if (link) { doc.href = link; doc.classList.remove('hidden'); doc.textContent=assignment?'View assignment ↗':'View question paper ↗'; }
+        const link = assignment ? documentViewUrl(questionDocument) : privateViewerUrl(questionDocument.accessToken);
+        if (link) { doc.href = link; doc.classList.remove('hidden'); doc.textContent=assignment?'View assignment ↗':'View & download question paper ↗'; }
       }
       box.classList.remove('hidden');
     }
@@ -1251,16 +1282,9 @@ function buildPayload(){
     }
     function renderResult(payload, response) {
       const results = document.getElementById('results');
-      const item = responseItem(response);
-      // Assignment responses are DOCX deliverables, never online-test payloads.
-      // The response check is intentionally retained as a compatibility guard for
-      // a browser tab that may have started an assignment before this frontend
-      // version added test_type:'assignment' to the request contract.
-      const assignment = payload.test_type === 'assignment'
-        || payload.request_schema_version === 'mytst-assignment-request-v1'
-        || Boolean(item?.assignment?.assignment_id);
-      const fullTest = payload.test_type === 'full_test';
-      const documentTest = payload.test_type === 'offline' || fullTest || assignment;
+      const assignment = payload.test_type === 'assignment';
+      const fullTest = isFullTest();
+      const documentTest = isOfflineTest() || fullTest || assignment;
       const meta = [
         payload.exam_type,
         selectedSubjectLabel(),
@@ -1269,18 +1293,28 @@ function buildPayload(){
       ].filter(Boolean);
       let panel = '';
       if (documentTest) {
+        const item = responseItem(response);
         const questionDocument = responseDocumentDetails(item, 'question');
         const answerDocument = responseDocumentDetails(item, 'answer');
         const paperName = assignment ? 'Practice Assignment' : (fullTest ? 'Full Test Paper' : 'Question Paper');
         const paperDescription = assignment
           ? 'Chapter-wise practice worksheet selected from the existing eligible question bank.'
           : (fullTest ? 'Complete class-and-subject paper generated from your full-test configuration.' : 'Print-ready CBSE paper generated from your configuration.');
+        const returnedSets = !assignment && Array.isArray(item?.paper_sets?.sets) && item.paper_sets.sets.length
+          ? item.paper_sets.sets
+          : [{set_id:'A',set_label:'',question_document_id:questionDocument.id,answer_key_document_id:answerDocument.id,question_document_url:questionDocument.url,answer_key_document_url:answerDocument.url,question_document_download_url:questionDocument.downloadUrl,answer_key_document_download_url:answerDocument.downloadUrl,question_file_name:questionDocument.filename,answer_key_file_name:answerDocument.filename,question_document_access_token:questionDocument.accessToken,answer_key_document_access_token:answerDocument.accessToken}];
+        const setCards = returnedSets.map((set,index)=>{
+          const label=set.set_label || (returnedSets.length>1 ? `Set ${set.set_id || String.fromCharCode(65+index)}` : '');
+          const heading=label ? `${paperName} · ${label}` : paperName;
+          const questionName=set.question_file_name || (fullTest ? 'cbse-full-test-paper.docx' : 'cbse-question-paper.docx');
+          const keyName=set.answer_key_file_name || 'cbse-answer-key.docx';
+          const questionAccess={id:set.question_document_id,url:set.question_document_url,downloadUrl:set.question_document_download_url,accessToken:set.question_document_access_token};
+          const keyAccess={id:set.answer_key_document_id,url:set.answer_key_document_url,downloadUrl:set.answer_key_document_download_url,accessToken:set.answer_key_document_access_token};
+          return `<article class="document-card"><h3>${escapeHTML(heading)}</h3><p>${escapeHTML(paperDescription)}</p>${documentLinks(questionAccess, questionName, {privateRequired:!assignment})}</article><article class="document-card"><h3>${label ? `Answer Key · ${escapeHTML(label)}` : 'Answer Key'}</h3><p>Teacher copy with answers and marking support.</p>${documentLinks(keyAccess, keyName, {privateRequired:!assignment})}</article>`;
+        }).join('');
         panel = `
           <div class="result-panel">
-            <div class="document-actions">
-              <article class="document-card"><h3>${paperName}</h3><p>${paperDescription}</p>${documentLinks(questionDocument.id, questionDocument.filename || (assignment ? 'mytst-chapter-assignment.docx' : (fullTest ? 'cbse-full-test-paper.docx' : 'cbse-question-paper.docx')), questionDocument.url, questionDocument.downloadUrl)}</article>
-              <article class="document-card"><h3>Answer Key</h3><p>Teacher copy with answers and marking support.</p>${documentLinks(answerDocument.id, answerDocument.filename || 'cbse-answer-key.docx', answerDocument.url, answerDocument.downloadUrl)}</article>
-            </div>
+            <div class="document-actions">${setCards}</div>
             ${assignment ? renderAssignmentSummary(item) : renderPaperInsights(response)}
           </div>`;
       } else {
@@ -1292,18 +1326,15 @@ function buildPayload(){
         : fullTest ? { label: '✦ FULL TEST', className: 'full' }
         : isOfflineTest() ? { label: '📝 OFFLINE PAPER', className: 'offline' }
         : { label: '🌐 ONLINE TEST', className: '' };
+      const item = responseItem(response);
       const ref = item.assignment?.assignment_id || item.paper?.paper_id || item.test_id || '';
       const total = item.paper?.total_marks;
-      const assignmentQuestionCount = Number(item.assignment_summary?.total_questions_selected);
-      const questionCount = assignment
-        ? (Number.isFinite(assignmentQuestionCount) && assignmentQuestionCount >= 0 ? assignmentQuestionCount : null)
-        : item.total_questions_stored;
-      const details = [ref ? `Reference: ${ref}` : '', total != null ? `Total marks: ${total}` : '', questionCount != null ? `Questions: ${questionCount}` : ''].filter(Boolean);
+      const details = [ref ? `Reference: ${ref}` : '', total != null ? `Total marks: ${total}` : '', item.paper_sets?.generated_set_count > 1 ? `Sets: ${item.paper_sets.generated_set_count}` : '', item.total_questions_stored != null ? `Questions: ${item.total_questions_stored}` : ''].filter(Boolean);
       const warnings = Array.isArray(item.warnings) ? item.warnings : [];
       const provenance = item.resolved_context || item.resolved_product_context || item.provenance || null;
       const provenancePanel = provenance || item.planning ? `<details class="resolver-details"><summary>Backend details</summary>${provenance ? `<pre>${escapeHTML(JSON.stringify(provenance, null, 2))}</pre>` : ''}${item.planning ? `<pre>${escapeHTML(JSON.stringify(item.planning, null, 2))}</pre>` : ''}</details>` : '';
       results.innerHTML = `
-        <div class="results-header"><div class="result-title">${assignment ? 'Your assignment is ready' : 'Your test is ready'} <span class="result-ok">✓ COMPLETE</span></div><span class="mode-badge ${resultMode.className}">${resultMode.label}</span></div>
+        <div class="results-header"><div class="result-title">Your test is ready <span class="result-ok">✓ COMPLETE</span></div><span class="mode-badge ${resultMode.className}">${resultMode.label}</span></div>
         <div class="result-meta">${meta.map((item) => `<span class="meta-chip">${escapeHTML(item)}</span>`).join('')}</div>
         ${details.length ? `<div class="result-reference">${details.map(escapeHTML).join(' &nbsp; · &nbsp; ')}</div>` : ''}
         ${warnings.length ? `<div class="result-warnings">${warnings.map(w => escapeHTML(typeof w === 'string' ? w : JSON.stringify(w))).join('<br>')}</div>` : ''}
@@ -1372,7 +1403,7 @@ function buildPayload(){
     document.getElementById('reopenResults').addEventListener('click', () => document.getElementById('resultDialog').showModal());
 
 async function submitTest(event){event.preventDefault();if(state.isGenerating)return;const missing=missingRequirements();if(missing.length){showError(`Please complete: ${missing.join(', ')}.`);return}clearError();const payload=buildPayload();state.isGenerating=true;renderConfiguration();const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),20*60*1000);
-try{const response=await fetch(isAssignment()?ASSIGNMENT_WEBHOOK:UNIFIED_V12_WEBHOOK,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:controller.signal});const raw=await response.text();const item=responseItem(parsePaper(raw));if(!response.ok||item.success!==true){showError(describeBackendError(item,response.status));return}if(payload.test_type!=='online'){const questionDocument=responseDocumentDetails(item,'question');const answerDocument=responseDocumentDetails(item,'answer');if(!documentViewUrl(questionDocument)||!documentViewUrl(answerDocument)){showError('The response is incomplete; a document is missing. Contact support before submitting again.');return}}renderResult(payload,item)}catch(e){showError(e.name==='AbortError'||e instanceof TypeError?`We did not receive a final response. Your paper may still be processing; contact support before submitting again. Reference: ${payload.client_request_id}`:`Generation failed: ${e.message}`)}finally{clearTimeout(timeout);state.isGenerating=false;renderConfiguration()}}
+try{const response=await fetch(isAssignment()?ASSIGNMENT_WEBHOOK:UNIFIED_V12_WEBHOOK,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:controller.signal});const raw=await response.text();const item=responseItem(parsePaper(raw));if(!response.ok||item.success!==true){showError(describeBackendError(item,response.status));return}if(payload.test_type!=='online'){const questionDocument=responseDocumentDetails(item,'question');const answerDocument=responseDocumentDetails(item,'answer');const assignment=payload.test_type==='assignment';const documentsReady=assignment?(!!documentViewUrl(questionDocument)&&!!documentViewUrl(answerDocument)):hasPrivatePaperAccess(item);if(!documentsReady){showError(assignment?'The response is incomplete; a document is missing. Contact support before submitting again.':'The response is incomplete; secure MyTST document access was not returned. Contact support before submitting again.');return}}renderResult(payload,item)}catch(e){showError(e.name==='AbortError'||e instanceof TypeError?`We did not receive a final response. Your paper may still be processing; contact support before submitting again. Reference: ${payload.client_request_id}`:`Generation failed: ${e.message}`)}finally{clearTimeout(timeout);state.isGenerating=false;renderConfiguration()}}
 function init(){const classes=[...new Set(CATALOGUE_SNAPSHOT.courses.filter(c=>c.board_code==='CBSE').map(c=>c.class_number))].sort((a,b)=>a-b);byId('classSelect').innerHTML='<option value="">Select class</option>'+classes.map(x=>`<option value="Class ${x}">Class ${x}</option>`).join('');
 byId('testForm').addEventListener('submit',submitTest);for(const [id,mode] of [['onlineMode','online'],['offlineMode','offline'],['fullMode','full_test'],['assignmentMode','assignment']])byId(id).addEventListener('click',()=>setTestType(mode));
 byId('classSelect').addEventListener('change',e=>{state.className=e.target.value;state.courseKey='';state.subject='';state.productKey='';state.chapters=[];state.subtopics=[];state.questionTypes=[];clearError();renderConfiguration()});
@@ -1380,6 +1411,7 @@ byId('subjectSelect').addEventListener('change',e=>{state.courseKey=e.target.val
 byId('marksSelect').addEventListener('change',e=>{state.maximumMarks=e.target.value;state.productKey='';const rule=rules[state.maximumMarks];if(rule?.max!=null&&state.chapters.length>rule.max){state.chapters=state.chapters.slice(0,rule.max);state.subtopics=[]}clearError();renderConfiguration()});
 byId('productSelect').addEventListener('change',e=>{state.productKey=e.target.value;clearError();renderConfiguration()});
 byId('assignmentType').addEventListener('change',e=>{state.assignmentType=e.target.value;clearError();renderConfiguration()});
+byId('numberOfSets').addEventListener('change',e=>{state.numberOfSets=e.target.value;clearError();renderConfiguration()});
 byId('chapterSearch').addEventListener('input',renderList);byId('subtopicSearch').addEventListener('input',renderSubtopics);
 byId('selectAllChapters').addEventListener('click',()=>{state.chapters=currentChapters().map(c=>c.chapter_code);state.subtopics=[];clearError();renderConfiguration()});byId('clearChapters').addEventListener('click',()=>{state.chapters=[];state.subtopics=[];clearError();renderConfiguration()});
 byId('subtopicDetails').addEventListener('toggle',()=>{if(!state.chapters.length||!dedupSubtopics().length)byId('subtopicDetails').open=false});
@@ -1426,5 +1458,5 @@ init();
     updatePreview();
   })();
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a658f36fcbac9788',t:'MTc5NjUzNTU3NQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a658f36fcbac9788',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a669c2ac4ba57b08',t:'MTc5NjcxMTgzNQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a669c2ac4ba57b08',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
