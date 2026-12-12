@@ -1020,6 +1020,7 @@ function buildPayload(){
     function firstText(...values) { return values.find(value => typeof value === 'string' && value.trim())?.trim() || ''; }
     function firstSafeWebUrl(...values) { return values.map(safeTeacherUrl).find(Boolean) || ''; }
     const DIRECT_DOCX_MIME='application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    const DIRECT_JSZIP_LIBRARY='https://unpkg.com/jszip@3.10.1/dist/jszip.min.js';
     const DIRECT_DOCX_PREVIEW_LIBRARY='https://unpkg.com/docx-preview@0.3.6/dist/docx-preview.min.js';
     const directDocuments=new Map();
     function clearDirectDocuments() { for (const record of directDocuments.values()) { try { URL.revokeObjectURL(record.url); } catch (_) {} } directDocuments.clear(); }
@@ -1079,15 +1080,21 @@ function buildPayload(){
       };
     }
     function directDocumentAccess(document) { const id=String(document?.local_document_id||''); const record=directDocuments.get(id); return record?{localDocumentId:record.id,filename:record.fileName}:null; }
-    function loadPreviewLibrary(targetDocument) {
+    function loadExternalLibrary(targetDocument, source, ready, failureMessage) {
       const targetWindow=targetDocument.defaultView;
-      if(targetWindow.docx&&typeof targetWindow.docx.renderAsync==='function')return Promise.resolve();
+      if(ready(targetWindow))return Promise.resolve();
       return new Promise((resolve,reject)=>{
-        const script=targetDocument.createElement('script');script.src=DIRECT_DOCX_PREVIEW_LIBRARY;script.async=true;
-        script.onload=()=>targetWindow.docx&&typeof targetWindow.docx.renderAsync==='function'?resolve():reject(new Error('Document preview support did not load.'));
-        script.onerror=()=>reject(new Error('Document preview support could not be loaded. You can still download the original DOCX.'));
+        const script=targetDocument.createElement('script');script.src=source;script.async=true;
+        script.onload=()=>ready(targetWindow)?resolve():reject(new Error(failureMessage));
+        script.onerror=()=>reject(new Error(failureMessage));
         targetDocument.head.appendChild(script);
       });
+    }
+    function loadPreviewLibrary(targetDocument) {
+      /* docx-preview's browser bundle requires JSZip as a separately loaded global.
+         Load it first, before the docx-preview UMD bundle captures window.JSZip. */
+      return loadExternalLibrary(targetDocument,DIRECT_JSZIP_LIBRARY,window=>typeof window.JSZip==='function','Document preview support could not be loaded. You can still download the original DOCX.')
+        .then(()=>loadExternalLibrary(targetDocument,DIRECT_DOCX_PREVIEW_LIBRARY,window=>!!window.docx&&typeof window.docx.renderAsync==='function','Document preview support could not be loaded. You can still download the original DOCX.'));
     }
     function openDirectDocument(id) {
       const record=directDocuments.get(String(id||''));
@@ -1504,5 +1511,5 @@ init();
     updatePreview();
   })();
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a68aaa8ddca37ec6',t:'MTc5NzA1Njg3Nw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a68aaa8ddca37ec6',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a68aba553f9286e5',t:'MTc5NzA1NzUyNA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a68aba553f9286e5',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
