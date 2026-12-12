@@ -878,7 +878,7 @@ const Catalogue = Object.freeze({
   subtopics: (course, codes) => course === CATALOGUE_SNAPSHOT.subtopicCourse ? CATALOGUE_SNAPSHOT.subtopics.filter(x => codes.includes(x.chapter_code) && x.subtopic_id && Number(x.serving_eligible_row_count) > 0) : [],
   hasSubtopicCoverage: (course, code) => course === CATALOGUE_SNAPSHOT.subtopicCourse && CATALOGUE_SNAPSHOT.subtopicChapters.includes(code)
 });
-const UNIFIED_V12_WEBHOOK = 'https://n8n.mytst.cloud/webhook/8eddaa42-53c6-4f48-9025-535d5f41f7d9';
+const UNIFIED_V12_WEBHOOK = 'https://n8n.mytst.cloud/webhook/71af54c6-799f-4d61-b878-8ab350f69896';
 const ASSIGNMENT_WEBHOOK = 'https://n8n.mytst.cloud/webhook/mytst-general-assignment-v1';
 const CREATE_ONLINE_TEST_WEBHOOK = 'https://n8n.mytst.cloud/webhook/88784932-ca43-4740-9718-091d8beb1575';
 const state = {testType:'online',className:'',subject:'',courseKey:'',productKey:'',chapters:[],subtopics:[],questionTypes:[],difficulty:'',numberQuestions:'',timeLimit:'',teacherEmail:'',maximumMarks:'',numberOfSets:'1',assignmentType:'GENERAL_CHAPTER_WISE',isGenerating:false};
