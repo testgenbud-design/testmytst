@@ -921,8 +921,8 @@ const Catalogue = Object.freeze({
   subtopics: (course, codes) => course === CATALOGUE_SNAPSHOT.subtopicCourse ? CATALOGUE_SNAPSHOT.subtopics.filter(x => codes.includes(x.chapter_code) && x.subtopic_id && Number(x.serving_eligible_row_count) > 0) : [],
   hasSubtopicCoverage: (course, code) => course === CATALOGUE_SNAPSHOT.subtopicCourse && CATALOGUE_SNAPSHOT.subtopicChapters.includes(code)
 });
-const UNIFIED_V12_WEBHOOK = 'https://n8n.mytst.cloud/webhook/24ce7422-a0b9-4d48-a973-7e3ae4d0dc2d';
-const ASSIGNMENT_WEBHOOK = 'https://n8n.mytst.cloud/webhook/e95430af-1b3a-4524-b186-517b2c5b2ecc';
+const UNIFIED_V12_WEBHOOK = 'https://n8n.mytst.cloud/webhook/2f2fc7c0-9b26-4332-b30d-9820eacbd831';
+const ASSIGNMENT_WEBHOOK = 'https://n8n.mytst.cloud/webhook/f88bb6bb-d768-4086-9482-02275b555a02';
 const CREATE_ONLINE_TEST_WEBHOOK = 'https://n8n.mytst.cloud/webhook/88784932-ca43-4740-9718-091d8beb1575';
 const state = {testType:'online',className:'',subject:'',courseKey:'',productKey:'',chapters:[],subtopics:[],questionTypes:[],difficulty:'',numberQuestions:'',timeLimit:'',teacherEmail:'',maximumMarks:'',numberOfSets:'1',assignmentType:'GENERAL_CHAPTER_WISE',isGenerating:false};
 let lastOnlineTest = null;
@@ -1009,7 +1009,7 @@ function buildPayload(){
   if(missingRequirements().length)throw new Error('Complete the required fields.');
   const email=state.teacherEmail.trim().toLowerCase();
   const clientRequestId=(globalThis.crypto?.randomUUID?.()||`mytst-${Date.now()}-${Math.random().toString(36).slice(2)}`);
-  if(isAssignment())return {request_schema_version:'mytst-assignment-request-v1',assignment_type:state.assignmentType,assignment_source:'GENERAL',board:'CBSE',class_number:Number(state.className.replace('Class ','')),course_key:state.courseKey,selected_chapter_code:state.chapters[0],selected_chapter_codes:[state.chapters[0]],subject:selectedSubjectLabel(),teacher_email:null,exam_type:state.className,client_request_id:clientRequestId};
+  if(isAssignment())return {request_schema_version:'mytst-assignment-request-v1',test_type:'assignment',test_type_label:'Chapter Assignment',delivery_mode:'OFFLINE',assignment_type:state.assignmentType,assignment_source:'GENERAL',board:'CBSE',class_number:Number(state.className.replace('Class ','')),course_key:state.courseKey,selected_chapter_code:state.chapters[0],selected_chapter_codes:[state.chapters[0]],subject:selectedSubjectLabel(),teacher_email:null,exam_type:state.className,client_request_id:clientRequestId};
   const base={request_schema_version:'mytst-paper-request-v5-exact-ids',board:'CBSE',class_number:Number(state.className.replace('Class ','')),course_key:state.courseKey,selected_chapter_codes:isFullTest()?[]:[...new Set(state.chapters)],selected_subtopic_ids:isFullTest()?[]:[...new Set(state.subtopics)],difficulty_preset:state.difficulty.toUpperCase(),paper_analytics_requested:true,teacher_email:email,exam_type:state.className,difficulty:state.difficulty,number_of_sets:state.testType==='online'?1:Number(state.numberOfSets),client_request_id:clientRequestId};
   if(needsProduct())base.paper_product_key=state.productKey;
   if(isFullTest())return {...base,test_type:'full_test',test_type_label:'Full Test',paper_length:'FULL_LENGTH',exam_scope:'FULL_SYLLABUS',planning_mode:'FULL_SYLLABUS_BLUEPRINT_OR_FORMULA',delivery_mode:'OFFLINE',answer_line_policy:'NONE',mode:'full_test',scope:'full_syllabus',teacher_id:email};
@@ -1193,6 +1193,7 @@ function buildPayload(){
       }
     }
     function responseItem(response) { return Array.isArray(response) ? (response[0] || {}) : (response || {}); }
+    function isAssignmentResponse(payload, response) { const item=responseItem(response); return payload?.test_type==='assignment' || !!payload?.assignment_type || !!(item?.assignment && typeof item.assignment==='object'); }
     function safePercent(value) { const n = Number(value); return Number.isFinite(n) && n >= 0 ? n : 0; }
     const PAPER_INSIGHT_LABELS = Object.freeze({
       cognitive_typology: Object.freeze({ REM: 'Remembering', UND: 'Understanding', APPL: 'Application', ANL: 'Analysis', EVAL: 'Evaluation', CRE: 'Creation' }),
@@ -1281,7 +1282,7 @@ function buildPayload(){
         title.textContent = q ? q.question : 'Your online test is ready';
         note.textContent = q ? 'First question · open the result to see the full teacher preview.' : 'Open the result to see your test details.';
       } else {
-        const assignment=payload.test_type==='assignment';
+        const assignment=isAssignmentResponse(payload, item);
         title.textContent = assignment ? 'Your chapter assignment is ready' : 'Your question paper is ready';
         note.textContent = assignment ? 'Open the individual worksheet file, answer key, and generation summary.' : 'Open the individual paper file, or see its insights and answer key.';
         const questionDocument = responseDocumentDetails(item, 'question');
@@ -1305,7 +1306,7 @@ function buildPayload(){
     }
     function renderResult(payload, response) {
       const results = document.getElementById('results');
-      const assignment = payload.test_type === 'assignment';
+      const assignment = isAssignmentResponse(payload, response);
       const fullTest = isFullTest();
       const documentTest = isOfflineTest() || fullTest || assignment;
       const meta = [
@@ -1355,7 +1356,7 @@ function buildPayload(){
       const provenance = item.resolved_context || item.resolved_product_context || item.provenance || null;
       const provenancePanel = provenance || item.planning ? `<details class="resolver-details"><summary>Backend details</summary>${provenance ? `<pre>${escapeHTML(JSON.stringify(provenance, null, 2))}</pre>` : ''}${item.planning ? `<pre>${escapeHTML(JSON.stringify(item.planning, null, 2))}</pre>` : ''}</details>` : '';
       results.innerHTML = `
-        <div class="results-header"><div class="result-title">Your test is ready <span class="result-ok">✓ COMPLETE</span></div><span class="mode-badge ${resultMode.className}">${resultMode.label}</span></div>
+        <div class="results-header"><div class="result-title">${assignment ? 'Your assignment is ready' : 'Your test is ready'} <span class="result-ok">✓ COMPLETE</span></div><span class="mode-badge ${resultMode.className}">${resultMode.label}</span></div>
         <div class="result-meta">${meta.map((item) => `<span class="meta-chip">${escapeHTML(item)}</span>`).join('')}</div>
         ${details.length ? `<div class="result-reference">${details.map(escapeHTML).join(' &nbsp; · &nbsp; ')}</div>` : ''}
         ${warnings.length ? `<div class="result-warnings">${warnings.map(w => escapeHTML(typeof w === 'string' ? w : JSON.stringify(w))).join('<br>')}</div>` : ''}
@@ -1545,5 +1546,5 @@ init();
  sync();theme.addEventListener('click',()=>{document.getElementById('themeToggle').click();sync()});
 })();
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a69bc77349c894e8',t:'MTc5NzIzNjMxOQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a69bc77349c894e8',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a69c12438feef563',t:'MTc5NzIzOTM4Mw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a69c12438feef563',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
